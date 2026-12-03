@@ -56,7 +56,7 @@ grep -q "IdentityFile $KEY" /root/.ssh/config 2>/dev/null || \
 chmod 600 /root/.ssh/config
 
 echo; echo "== 4 read access"
-until ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q "successfully authenticated"; do
+until grep -q "successfully authenticated" <<<"$(ssh -o BatchMode=yes -T git@github.com 2>&1)"; do
   echo
   echo "  Add this key in GitHub: github.com/johlem/candidat-management -> Settings -> Deploy keys -> Add deploy key"
   echo "  Title: cm-server $(hostname)     Key: the line below     \"Allow write access\": NOT ticked"
