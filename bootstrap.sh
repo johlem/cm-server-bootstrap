@@ -41,16 +41,18 @@ else ssh-keygen -q -t ed25519 -N "" -C "cm-server $(hostname) deploy key (read-o
 chmod 600 "$KEY"
 
 echo; echo "== 3 GitHub host key"
+# SSH goes over port 443 (ssh.github.com, same host keys as github.com): company firewalls often block port 22
+# (the first server, 12-03). HostKeyAlias keeps the known_hosts entry under the name github.com.
 kh=/root/.ssh/known_hosts; touch "$kh"; chmod 600 "$kh"
 if ! ssh-keygen -F github.com -f "$kh" >/dev/null; then
-  tmp=$(mktemp); ssh-keyscan -t ed25519 github.com 2>/dev/null >"$tmp"
-  fp=$(ssh-keygen -lf "$tmp" | awk '{print $2}')
-  [[ "$fp" == "$GH_FP" ]] || { echo "  KO   github.com answered with $fp, expected $GH_FP: stop (network intercepted?)"; rm -f "$tmp"; exit 1; }
+  tmp=$(mktemp); ssh-keyscan -T 20 -p 443 -t ed25519 ssh.github.com 2>/dev/null | sed 's/^\[ssh\.github\.com\]:443/github.com/' >"$tmp"
+  fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}')
+  [[ "$fp" == "$GH_FP" ]] || { echo "  KO   ssh.github.com:443 answered with '${fp:-nothing}', expected $GH_FP: stop (blocked or intercepted?)"; rm -f "$tmp"; exit 1; }
   cat "$tmp" >>"$kh"; rm -f "$tmp"
 fi
-echo "  ok   github.com ed25519 $GH_FP"
+echo "  ok   github.com ed25519 $GH_FP (port 443)"
 grep -q "IdentityFile $KEY" /root/.ssh/config 2>/dev/null || \
-  printf 'Host github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$KEY" >>/root/.ssh/config
+  printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  HostKeyAlias github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$KEY" >>/root/.ssh/config
 chmod 600 /root/.ssh/config
 
 echo; echo "== 4 read access"
