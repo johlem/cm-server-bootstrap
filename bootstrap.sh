@@ -51,13 +51,15 @@ if ! ssh-keygen -F github.com -f "$kh" >/dev/null; then
   cat "$tmp" >>"$kh"; rm -f "$tmp"
 fi
 echo "  ok   github.com ed25519 $GH_FP (port 443)"
-grep -q "IdentityFile $KEY" /root/.ssh/config 2>/dev/null || \
-  printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  HostKeyAlias github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$KEY" >>/root/.ssh/config
+# an older run may have left a github.com block without port 443: replaced, never kept (12-03)
+touch /root/.ssh/config; sed -i '/^Host github.com$/,/^  IdentitiesOnly yes$/d' /root/.ssh/config
+printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  HostKeyAlias github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$KEY" >>/root/.ssh/config
 chmod 600 /root/.ssh/config
 
 echo; echo "== 4 read access"
-until grep -q "successfully authenticated" <<<"$(ssh -o BatchMode=yes -T git@github.com 2>&1)"; do
+until ans="$(ssh -o BatchMode=yes -o ConnectTimeout=20 -T git@github.com 2>&1)"; grep -q "successfully authenticated" <<<"$ans"; do
   echo
+  echo "  GitHub answered: ${ans:-nothing}"
   echo "  Add this key in GitHub: github.com/johlem/candidat-management -> Settings -> Deploy keys -> Add deploy key"
   echo "  Title: cm-server $(hostname)     Key: the line below     \"Allow write access\": NOT ticked"
   echo
